@@ -3,7 +3,7 @@
    更新戦略は network-first。オンラインなら毎回あたらしい index.html / issues.js を取りに行く。
    キャッシュ名は構成を変えたときだけ上げる。
 */
-const CACHE = "atelier-archive-v2";
+const CACHE = "atelier-archive-v3";
 
 const SHELL = [
   "./",

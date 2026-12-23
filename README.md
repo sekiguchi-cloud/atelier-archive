@@ -3,49 +3,45 @@
 日本で報じられない国際情勢を、一次ソースから。
 iPhone のホーム画面に置いて毎朝読むための個人用アーカイブ（PWA）。
 
+公開URL: **https://sekiguchi-cloud.github.io/atelier-archive/**
+
 ## ファイル構成
 
 ```
 atelier-archive/
-├── index.html            UI・ロジック（固定）
-├── issues.js             記事データ（毎朝ここだけ追記）
-├── manifest.webmanifest  PWA マニフェスト
-├── sw.js                 Service Worker（オフライン対応）
-├── icons/                ホーム画面アイコン・favicon
+├── index.html                     UI・ロジック（固定）
+├── issues.js                      記事データ（毎朝ここに追記）
+├── manifest.webmanifest           PWA マニフェスト
+├── sw.js                          Service Worker（オフライン対応）
+├── icons/                         ホーム画面アイコン・favicon
 ├── favicon.ico
-├── .nojekyll             GitHub Pages 用
-├── HANDOFF.md            PCのDeepSeekへの引き継ぎ
-└── README.md             この文書
+├── scripts/add-issue.mjs          1日分の JSON を先頭に挿入
+├── scripts/validate-issues.mjs    データの構造チェック
+├── automation/DAILY_PROMPT.md     毎朝の自動更新の指示書
+├── .github/workflows/validate.yml push 時の自動チェック
+├── .nojekyll                      GitHub Pages 用
+├── HANDOFF.md                     PCのDeepSeekへの引き継ぎ
+└── README.md                      この文書
 ```
 
-## 毎朝の更新
+## 毎朝の自動更新
 
-1. アシスタントに「今日の分」と送る。
-2. 1日分の `"YYYY-MM-DD": [ ... ]` が返ってくる。
-3. `issues.js` の `window.ISSUES = {` の直後に挿入（既存の日付は消さない）。
-4. 保存してコミット → `git push`。
+**毎日 08:00 JST** に DeepSeek Harness のスケジュールが新しいセッションを起動し、
+[automation/DAILY_PROMPT.md](automation/DAILY_PROMPT.md) の手順で自動実行します。
 
-```js
-window.ISSUES = {
-  "2026-12-24": [
-    {id:"w1",cat:"世界",stars:3,media:{type:"image",src:""},
-     title:"見出し <em>強調</em>",
-     source:"出典",
-     context:"背景・詳細",
-     japan:"国内報道との差",
-     src:[["出典名","https://example.com/..."]],conf:"複数ソース",confCls:"mid"}
-  ],
-  "2026-12-23": [ /* 既存はそのまま */ ]
-};
-```
+1. 一次ソースを web で確認し、記事を5〜8件集める
+2. `scripts/add-issue.mjs` で `issues.js` の先頭に追加
+3. `scripts/validate-issues.mjs --strict` で検証
+4. `git commit` → `git push` → GitHub Pages が自動反映
 
-`index.html` は二度と触りません（PWA 用の追記は 2026-12-23 に完了済み）。
+- 手動で頼むときは「今日の分」と送るだけ。
+- スケジュールの実行には、この Mac で DeepSeek Harness が起動している必要があります。
+  Mac がスリープ等で止まっていた場合は、次回起動時に最新の1回分だけが配信されます。
+- 確認できない情報しか集まらなかった場合は、無理に載せずに `issues.js` を変更しません。
 
 ## iPhone で使う
 
-公開URL: **https://sekiguchi-cloud.github.io/atelier-archive/**
-
-1. iPhone の **Safari** で上の URL を開く。
+1. iPhone の **Safari** で https://sekiguchi-cloud.github.io/atelier-archive/ を開く。
 2. 共有ボタン（□↑）→ **「ホーム画面に追加」** → 「追加」。
 3. ホーム画面の **ATELIER ARCHIVE** アイコンから開く。
 
@@ -58,19 +54,23 @@ window.ISSUES = {
 
 ```bash
 cd atelier-archive
+node scripts/validate-issues.mjs --strict
 python3 -m http.server 8000
 # http://localhost:8000/
 ```
 
-`node --check issues.js` でデータの構文チェックができます。
+`node --check issues.js` でデータの構文チェックもできます。
 Service Worker（オフライン対応）は HTTPS または localhost でのみ動きます。
 
 ## 公開
 
-GitHub: `sekiguchi-cloud/atelier-archive`
-実データに差し替えたあと、リポジトリを public にし、GitHub Pages（main ブランチ / ルート）を有効化します。
-アシスタントは GitHub にプッシュできますが、公開設定は実データ確認後にユーザーの同意を得てから行います。
+- GitHub: `sekiguchi-cloud/atelier-archive`（public）
+- GitHub Pages: `main` ブランチ / ルート。push すると自動で再ビルドされます（1〜2分）。
+- 毎朝の自動 push のたびに `.github/workflows/validate.yml` が `issues.js` を厳格検証します。
 
-## 注意
+## データ
 
-現在入っている `2026-12-21` 〜 `2026-12-23` の記事は**サンプル**です。すべて「複数ソース」または「要確認」で、`src` のリンクも `#` の仮置きです。**このまま公開しません。** 実データは一次ソースで確認してから入れてください。
+- 2026-12-23 の号は、UN News / WFP / UNICEF / OCHA / UNHCR / 米下院書記局など一次ソースで確認した **11件**。
+  `confCls` は ok 9件・mid 1件・low 1件。
+- 以前のサンプル記事（2026-12-21〜23）は削除済み。
+- 実データは一次ソースで確認してから入れてください。未確認のものを `ok` にしません。

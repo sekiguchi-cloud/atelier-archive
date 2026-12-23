@@ -7,9 +7,11 @@
 `ISSUES` を `index.html` から `issues.js` に分離済み。
 **以降の毎朝更新は `issues.js` に1日分を追記するだけ。`index.html` は固定で触らない。**
 
-2026-12-23 に iPhone 用 PWA 対応（manifest・アイコン・Service Worker）を追加し、
-`sekiguchi-cloud/atelier-archive` に **private で push 済み**。
-**実データに差し替えるまで public にしない・GitHub Pages を有効にしない。**
+2026-12-23 に iPhone 用 PWA 対応（manifest・アイコン・Service Worker）を追加し、実データに差し替えて
+`sekiguchi-cloud/atelier-archive` を **public** にし、GitHub Pages で公開済み。
+
+- 公開URL: https://sekiguchi-cloud.github.io/atelier-archive/
+- 毎日 08:00 JST の自動更新スケジュールを登録済み（§12）。
 
 ---
 
@@ -23,6 +25,10 @@ atelier-archive/
 ├── sw.js                 ← Service Worker（オフライン対応）
 ├── icons/                ← apple-touch-icon / icon-192 / icon-512 / maskable など
 ├── favicon.ico
+├── scripts/add-issue.mjs           ← 1日分の JSON を先頭に挿入
+├── scripts/validate-issues.mjs     ← 構造チェック
+├── automation/DAILY_PROMPT.md      ← 毎朝の自動更新の指示書
+├── .github/workflows/validate.yml  ← push 時の自動チェック
 ├── .nojekyll             ← GitHub Pages 用
 ├── HANDOFF.md            ← この文書（PCのDeepSeekへの引き継ぎ）
 └── README.md             ← 任意
@@ -37,10 +43,14 @@ atelier-archive/
 
 ## 2. 毎朝の手順（これだけ）
 
+**通常は毎日 08:00 JST のスケジュールが自動でこの手順を実行する（§12）。**
+以下は手動で頼まれたとき・自動化が失敗したとき用。
+
 1. ユーザーが「今日の分」と依頼する。
 2. アシスタントが 1 日分を `"YYYY-MM-DD": [ ... ],` の形で返す。
-3. `issues.js` の `window.ISSUES = {` の**直後（先頭）**に、その 1 日分を挿入する。既存の日付は消さない。
-4. 構文チェックと表示確認をする（下の「6. ローカル確認」）。
+3. 1 日分の JSON を作り、`node scripts/add-issue.mjs /tmp/issue-YYYY-MM-DD.json` を実行する
+   （`issues.js` の `window.ISSUES = {` の**直後（先頭）**に挿入される。既存の日付は消さない）。
+4. `node scripts/validate-issues.mjs --strict` と表示確認をする（下の「6. ローカル確認」）。
 5. コミットして `git push` する（この PC はキーチェーンの GitHub 認証で push 可能）。**公開設定（public 化・Pages 有効化）は勝手に変えない。**
 
 ### 挿入のしかた
@@ -92,8 +102,8 @@ window.ISSUES = {
 - `mid` … 複数ソースで確認。
 - `low` … 要確認・単一ソース。
 - **未確認のものを `ok` にしない。**
-- 現在のサンプルは `src` がすべて `#`（仮リンク）。実データでは本物の URL に差し替える。
-- サイトの約束: 中東・アフリカ・南米を毎日最低1本。
+- `src` は本物の https URL だけ（`#` は禁止。`--strict` で警告になる）。
+- サイトの約束: 中東・アフリカ・南米から毎日最低1本（できれば各地域1本）。
 
 ---
 
@@ -133,8 +143,9 @@ window.ISSUES = {
 
 ```bash
 cd atelier-archive
-node --check issues.js          # 構文チェック
-python3 -m http.server 8000     # → http://localhost:8000/
+node scripts/validate-issues.mjs --strict   # 構造チェック（エラー0・警告0）
+node --check issues.js                      # 構文チェック
+python3 -m http.server 8000                 # → http://localhost:8000/
 ```
 
 確認すること:
@@ -144,35 +155,34 @@ python3 -m http.server 8000     # → http://localhost:8000/
 
 > Service Worker は HTTPS または localhost でのみ動く。LAN の `http://192.168.x.x:8000` ではオフライン機能は動かない。
 
-> `favicon.ico` の 404 は無害（アイコンは未設置）。
-
 ---
 
 ## 7. 公開・制約（正直な注意）
 
 - GitHub リポジトリ: `sekiguchi-cloud/atelier-archive`。
-- 現在は **private**・GitHub Pages 未設定。**実データに差し替えて確認するまで公開しない。**
-- 公開するとき: リポジトリを **public** にし、GitHub Pages を **main ブランチ / ルート** で有効化する。
+- **public**。GitHub Pages は **main ブランチ / ルート** で有効化済み。
   公開URLは `https://sekiguchi-cloud.github.io/atelier-archive/`（`index.html` と `issues.js` は同じ階層）。
-- public 化・Pages 有効化は **ユーザーの同意を得てから** 行う。
+- push すると GitHub Pages が自動で再ビルドする（1〜2分）。
+- push のたびに `.github/workflows/validate.yml` が `validate-issues.mjs --strict` を実行する。
 - iPhone の「ファイル」アプリでローカルに開くと、Safari が外部 JS の読み込みを制限することがある。**GitHub Pages 経由で開く。**
 - 更新後のコミット例:
 
 ```bash
-git add atelier-archive/issues.js
+cd atelier-archive
+git add issues.js
 git commit -m "issue: 2026-12-24"
-git push
+git push origin main
 ```
 
 ---
 
 ## 8. データの状態（重要）
 
-- 現在入っている `2026-12-21` 〜 `2026-12-23` の 15 件は**サンプル**。
-- すべて `複数ソース` または `要確認`（`mid` / `low`）で、内容は一次確認されていない。
-- `src` の URL はすべて `#` の仮リンク。
-- **事実として扱わない。** 実データは一次ソースで確認してから入れ、確認できたら `confCls` を `ok` にする。
-- このサンプルの状態では public にしない。private リポジトリにのみ存在している。
+- 2026-12-23 の号: **11 件**（`confCls`: ok 9 / mid 1 / low 1）。
+  UN News / WFP / UNICEF / OCHA / UNHCR / WHO / 米下院書記局など、一次ソースを web で確認して作成。
+- 以前のサンプル 15 件（2026-12-21〜23）は削除済み。
+- 未確認・単一ソースのものは `low` にする。**未確認のものを `ok` にしない。**
+- 2026-12-24 以降は毎朝の自動更新（§12）で追加される。
 
 ---
 
@@ -210,11 +220,26 @@ git push
 
 ---
 
-## 11. 公開待ちチェックリスト
+## 11. 公開チェックリスト（2026-12-23 完了）
 
-- [ ] 実データを `issues.js` に反映し、`node --check` と表示確認
-- [ ] `src` が本物の URL、`confCls` が実態どおり（未確認を `ok` にしない）
-- [ ] 変更を commit → push（private のまま）
-- [ ] リポジトリを public 化し、GitHub Pages（main / root）を有効化
-- [ ] `https://sekiguchi-cloud.github.io/atelier-archive/` が 200、manifest・SW・オフライン動作を確認
-- [ ] README の URL が生きていることを確認
+- [x] 実データを `issues.js` に反映し、`validate-issues.mjs --strict` と表示確認
+- [x] `src` が本物の URL、`confCls` が実態どおり（未確認を `ok` にしない）
+- [x] 変更を commit → push
+- [x] リポジトリを public 化し、GitHub Pages（main / root）を有効化
+- [x] `https://sekiguchi-cloud.github.io/atelier-archive/` が 200、manifest・SW・オフライン動作を確認
+- [x] README の URL が生きていることを確認
+
+---
+
+## 12. 毎朝の自動更新（2026-12-23 設定）
+
+- DeepSeek Harness のスケジュール: **毎日 08:00 JST**（初回 2026-12-24 08:00 JST）。
+- スケジュール ID: `schedule-85a5020e-753e-4043-b59b-06a95dfab09c`
+- 実行先: 新しいセッション（`target: new`）。作業フォルダは `default-workspace`。
+- スケジュールのプロンプトは `automation/DAILY_PROMPT.md` を読んで実行するだけ。
+  → 手順を変えたいときはこのファイルを編集すればよい（スケジュールは作り直さなくてよい）。
+- 処理: 一次ソース確認 → 5〜8件 → `scripts/add-issue.mjs` → `validate-issues.mjs --strict`
+  → 表示確認 → `git commit` → `git push origin main` → GitHub Pages が自動反映。
+- 注意: この Mac で DeepSeek Harness が起動していて、スリープしていない必要がある。
+  止まっていた場合、次回起動時に最新の 1 回分だけが配信される。
+- 手動実行・確認: `schedule_list` で次回時刻を確認できる。手動で頼むときは「今日の分」。

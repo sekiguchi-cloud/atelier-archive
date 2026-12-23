@@ -198,9 +198,11 @@ git push origin main
 
 - `manifest.webmanifest`: `display: standalone`、`start_url: ./index.html`、`scope: ./`、テーマ色 `#080707`、icons は 192 / 512（any）と 512（maskable）。
 - `icons/`: `apple-touch-icon.png`(180) `icon-192.png` `icon-512.png` `maskable-512.png` `favicon-32.png` `favicon-48.png` `favicon-64.png`。
+- アイコンは 2026-12-23 に「諒」の判子から **皆既日食＋光点（赤い三日月とベージュの点）** に刷新。
+  ヘッダーの `.mark` も同じ紋章の `<img>` に変更。`index.html` のアイコン URL には `?v=2` を付けている。
 - `index.html` の `<head>`: manifest、apple-touch-icon、favicon、`apple-mobile-web-app-title`、`mobile-web-app-capable` を追記済み。
   既存の `apple-mobile-web-app-capable` / `apple-mobile-web-app-status-bar-style` / `theme-color` はそのまま。
-- `sw.js`: キャッシュ名 `atelier-archive-v1`。SHELL（`./`、`index.html`、`issues.js`、manifest、アイコン）を先読みし、
+- `sw.js`: キャッシュ名 `atelier-archive-v2`（アイコン刷新時に v1 から更新）。SHELL（`./`、`index.html`、`issues.js`、manifest、アイコン）を先読みし、
   同一オリジンの GET は **network-first**（オンラインなら最新を取得してキャッシュ更新、オフラインならキャッシュにフォールバック）。
   ナビゲーションのオフラインfallbackは `index.html`。`skipWaiting()` + `clients.claim()` あり。
 - **`issues.js` を毎朝更新するだけでよい。** network-first なので SW のキャッシュ名を上げる必要はない。
